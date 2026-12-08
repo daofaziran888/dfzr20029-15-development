@@ -248,8 +248,67 @@ export const MODULE_BY_KEY: Map<string, ModuleMeta> = new Map(
   MODULES.map((item) => [item.key, item]),
 )
 
+/**
+ * 已撤下业务模块登记：地址仍可识别，但原业务已停用，
+ * 书签打开后进入恢复页而不是工作台，也不会发起该模块的业务请求。
+ */
+export const RETIRED_MODULES: ModuleMeta[] = [
+  {
+    key: 'retired-feed',
+    name: '旧版信源订阅（已停用）',
+    entity: '受理凭据',
+    desc: '上一版停用的业务模块，仅保留停用前收据与受控交接入口。',
+    fields: [],
+    statuses: [],
+    actions: [],
+    actionTargets: {},
+    hold: null,
+    metrics: [],
+    lifecycle: 'retired',
+    retiredAt: '2026-12-01 00:00',
+    recoveryHint: '可只读回查停用前收据，或由原岗交回、来源岗接手兼容凭据后继续。',
+  },
+]
+
+export const RETIRED_BY_KEY: Map<string, ModuleMeta> = new Map(
+  RETIRED_MODULES.map((item) => [item.key, item]),
+)
+
+/** 路由解析结果：与地址栏状态严格相符。 */
+export type RouteResolution =
+  | { kind: 'active'; key: string; meta: ModuleMeta }
+  | { kind: 'retired'; key: string; meta: ModuleMeta }
+  | { kind: 'unknown'; key: string }
+
+export function isActiveModule(key: string): boolean {
+  return MODULE_BY_KEY.has(key)
+}
+
+export function isRetiredModule(key: string): boolean {
+  return RETIRED_BY_KEY.has(key)
+}
+
+/** 地址是否指向一个已登记（含已撤下）的模块；其余一律视为无效地址。 */
+export function isRegisteredModule(key: string): boolean {
+  return isActiveModule(key) || isRetiredModule(key)
+}
+
+export function resolveModuleRoute(key: string): RouteResolution {
+  const active = MODULE_BY_KEY.get(key)
+  if (active) return { kind: 'active', key, meta: active }
+  const retired = RETIRED_BY_KEY.get(key)
+  if (retired) return { kind: 'retired', key, meta: retired }
+  return { kind: 'unknown', key }
+}
+
 export function moduleMeta(key: string): ModuleMeta {
   const meta = MODULE_BY_KEY.get(key)
-  if (!meta) throw new Error(`没有登记名为 ${key} 的业务模块`)
+  if (!meta) throw new Error(`没有登记名为 ${key} 的在用业务模块`)
+  return meta
+}
+
+export function retiredMeta(key: string): ModuleMeta {
+  const meta = RETIRED_BY_KEY.get(key)
+  if (!meta) throw new Error(`没有登记名为 ${key} 的停用模块`)
   return meta
 }

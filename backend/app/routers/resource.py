@@ -3,21 +3,89 @@ from __future__ import annotations
 
 import csv
 import io
+from threading import Lock
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
 from app.services import service_for
+from app.services.retired import RETIRED_MODULE
 
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
+# 已撤下模块的历史 key：地址永久失效，与「服务暂时离线（503）」区分开。
+RETIRED_MODULES = {RETIRED_MODULE}
+
+
+class _FaultState:
+    """演练用故障开关：让真实业务接口短暂中断，恢复后重试同一模块仍达原目标。"""
+
+    def __init__(self):
+        self._offline_modules: set[str] = set()
+        self._lock = Lock()
+
+    def set_offline(self, module: str, offline: bool) -> dict[str, Any]:
+        with self._lock:
+            if offline:
+                self._offline_modules.add(module)
+            else:
+                self._offline_modules.discard(module)
+            return {"module": module, "offline": offline}
+
+    def is_offline(self, module: str) -> bool:
+        with self._lock:
+            return module in self._offline_modules
+
+    def snapshot(self) -> list[str]:
+        with self._lock:
+            return sorted(self._offline_modules)
+
+
+fault_state = _FaultState()
+
+
+class FaultPayload(BaseModel):
+    offline: bool
+
+
+@router.get("/_fault/offline")
+def list_offline_modules() -> dict[str, Any]:
+    return {"offline_modules": fault_state.snapshot()}
+
+
+@router.post("/_fault/{module}/offline")
+def switch_module_fault(module: str, payload: FaultPayload) -> dict[str, Any]:
+    """让一个真实业务接口短暂中断/恢复；不改变模块登记状态，只影响可用性。"""
+    if module in RETIRED_MODULES:
+        raise HTTPException(status_code=410, detail=f"模块 {module} 已撤下，不参与离线演练")
+    if service_for(module) is None:
+        raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")
+    return fault_state.set_offline(module, payload.offline)
+
 
 def require_service(module: str):
+    if module in RETIRED_MODULES:
+        # 停用模块不再走通用资源路由，不允许借通用登记接口新建原业务。
+        raise HTTPException(
+            status_code=410,
+            detail=(
+                f"业务模块 {module} 已撤下，该地址永久失效；"
+                f"请打开 /{module} 恢复页办理交接，或返回研判台"
+            ),
+        )
     service = service_for(module)
     if service is None:
         raise HTTPException(status_code=404, detail=f"未知业务模块：{module}")
+    if fault_state.is_offline(module):
+        # 模块仍然登记在册，只是业务接口暂时离线：地址有效，稍后可重试。
+        raise HTTPException(
+            status_code=503,
+            detail=f"模块 {module} 业务接口暂时离线，模块登记未变更，请稍后重试",
+            headers={"Retry-After": "5"},
+        )
     return service
 
 

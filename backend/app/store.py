@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from app.seed import SEED_ROWS
+from app.seed import RETIRED_SEED, SEED_ROWS
 
 
 class Store:
@@ -26,6 +26,31 @@ class Store:
                     for name, rows in SEED_ROWS.items()
                 ],
             )
+            # 停用模块的受理凭据与交接回执独立成表，不进入通用资源路由，
+            # 因此无法被通用登记接口“悄悄新建”业务数据。
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS retired_receipts ("
+                "id INTEGER PRIMARY KEY, data TEXT NOT NULL)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS retired_audits ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL)"
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO retired_receipts VALUES (?,?)",
+                [
+                    (row["id"], json.dumps(row, ensure_ascii=False))
+                    for row in RETIRED_SEED["receipts"]
+                ],
+            )
+            if not db.execute("SELECT 1 FROM retired_audits LIMIT 1").fetchone():
+                db.executemany(
+                    "INSERT INTO retired_audits(data) VALUES (?)",
+                    [
+                        (json.dumps(row, ensure_ascii=False),)
+                        for row in RETIRED_SEED["audits"]
+                    ],
+                )
 
     def connect(self):
         return sqlite3.connect(self.path, timeout=10)
@@ -65,6 +90,43 @@ class Store:
 
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
+
+    def retired_rows(self, table):
+        """读取停用模块的凭据或交接回执表。"""
+        with closing(self.connect()) as db:
+            if table == "retired_audits":
+                return [
+                    {**json.loads(data), "id": row_id}
+                    for row_id, data in db.execute(
+                        "SELECT id, data FROM retired_audits ORDER BY id"
+                    )
+                ]
+            return [
+                json.loads(row[0])
+                for row in db.execute("SELECT data FROM retired_receipts ORDER BY id")
+            ]
+
+    def retired_find(self, table, entry_id):
+        return next((row for row in self.retired_rows(table) if row["id"] == entry_id), None)
+
+    def retired_replace_receipts(self, rows):
+        """凭据整表写回：接管/交回在一次事务内完成，保证同一凭据只在一个岗位处。"""
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM retired_receipts")
+            db.executemany(
+                "INSERT INTO retired_receipts(id, data) VALUES (?, ?)",
+                [(row["id"], json.dumps(row, ensure_ascii=False)) for row in rows],
+            )
+
+    def retired_append_audit(self, entry):
+        with closing(self.connect()) as db, db:
+            cursor = db.execute(
+                "INSERT INTO retired_audits(data) VALUES (?)",
+                (json.dumps(entry, ensure_ascii=False),),
+            )
+            entry["id"] = cursor.lastrowid
+            return entry
 
     def overview(self):
         with closing(self.connect()) as db:

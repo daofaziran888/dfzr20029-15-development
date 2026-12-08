@@ -33,6 +33,34 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .link { border: none; background: none; color: var(--brand); cursor: pointer; padding: 0; }
 .page-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .error-text { color: #b42318; }
+/* 导航中的撤下标记与路由状态徽标 */
+.nav-item.retired { opacity: 0.85; }
+.nav-tag { font-style: normal; font-size: 10px; background: #b42318; color: #fff; border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
+.route-badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.route-badge[data-kind='retired'] { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+.route-badge[data-kind='unknown'] { background: #fee2e2; color: #b42318; border-color: #fecaca; }
+/* 业务接口离线横幅：可原地重试，保留当前模块 */
+.offline-banner { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+.offline-banner p { margin: 4px 0 0; font-size: 13px; }
+/* 停用模块恢复页 */
+.retired-banner, .invalid-banner { background: #fef3c7; border: 1px solid #fcd34d; color: #78350f; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.invalid-banner { background: #fee2e2; border-color: #fecaca; color: #991b1b; }
+.retired-banner p, .invalid-banner p { margin: 6px 0 0; font-size: 13px; }
+.role-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+.role-label, .role-hint { font-size: 13px; color: var(--muted); }
+.retired-section { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+.retired-section h3 { margin: 0 0 10px; font-size: 16px; }
+.state-text { font-size: 13px; color: var(--muted); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.dot.online { background: #16a34a; }
+.dot.offline { background: #dc2626; }
+.signable-list { display: grid; gap: 10px; }
+.signable-card { display: flex; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: #fafbfc; }
+.signable-card p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.fault-actions { margin-top: 10px; }
+.recovery-actions { gap: 10px; }
+.addr { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+textarea { font: inherit; width: 100%; border: 1px solid #9eafa4; border-radius: 6px; padding: 8px; }
 .modal-backdrop { position: fixed; inset: 0; background: rgb(15 23 42 / 35%); display: grid; place-items: center; padding: 20px; z-index: 20; }
 .modal { width: min(560px, 100%); max-height: 90vh; overflow: auto; background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 20px 50px rgb(15 23 42 / 20%); }
 .create-field { display: block; margin-bottom: 10px; }

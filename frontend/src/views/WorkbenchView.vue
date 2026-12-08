@@ -6,16 +6,26 @@
         <p class="page-desc">{{ meta.desc }}</p>
       </div>
       <div class="page-actions">
-        <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
+        <button class="btn primary" data-testid="open-create" type="button" :disabled="offline" @click="openCreate">
           登记{{ meta.entity }}
         </button>
-        <button class="btn" data-testid="export" type="button" @click="exportRows">
+        <button class="btn" data-testid="export" type="button" :disabled="offline" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
       </div>
     </header>
 
-    <div class="stat-row">
+    <div v-if="offline" class="offline-banner" data-testid="offline-banner" role="alert">
+      <div>
+        <strong>业务接口暂时离线</strong>
+        <p>{{ errorMessage || '该模块登记未变更，只是数据接口暂时不可用，地址仍然有效。' }}</p>
+      </div>
+      <button class="btn primary" data-testid="retry-module" type="button" :disabled="loading" @click="reload">
+        {{ loading ? '重试中…' : '重试当前模块' }}
+      </button>
+    </div>
+
+    <div class="stat-row" v-if="!offline">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
         <strong class="stat-value">{{ item.value }}</strong>
@@ -96,6 +106,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import { ApiError } from '@/api/client'
 import {
   createEntry,
   downloadEntries,
@@ -110,6 +121,9 @@ const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
 const errorMessage = ref('')
+// 业务接口离线（503/网络不可达）与其它错误分开：离线时只重试当前模块，绝不跳首页。
+const offline = ref(false)
+const loading = ref(false)
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
@@ -140,6 +154,7 @@ async function exportRows() {
   try {
     await downloadEntries(meta.key, filters.value)
   } catch (error) {
+    if (error instanceof ApiError && error.status === 503) offline.value = true
     errorMessage.value = error instanceof Error ? error.message : '导出失败'
   }
 }
@@ -172,6 +187,7 @@ async function runAction(action: string, row: EntryRow) {
     if (!result.ok) throw new Error(result.message)
     await reload()
   } catch (error) {
+    if (error instanceof ApiError && error.status === 503) offline.value = true
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
 }
@@ -180,13 +196,21 @@ let requestNumber = 0
 async function reload() {
   const current = ++requestNumber
   errorMessage.value = ''
+  offline.value = false
+  loading.value = true
   try {
     const payload = await listEntries(meta.key, filters.value)
     if (current !== requestNumber) return
     rows.value = payload.items
     total.value = payload.total
   } catch (error) {
-    if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
+    if (current !== requestNumber) return
+    const message = error instanceof Error ? error.message : '业务列表读取失败'
+    errorMessage.value = message
+    // 仅 503/网络层视为接口暂时离线：模块仍是当前选中模块，重试保留原目标。
+    offline.value = error instanceof ApiError && (error.status === 503 || error.status === 0)
+  } finally {
+    if (current === requestNumber) loading.value = false
   }
 }
 

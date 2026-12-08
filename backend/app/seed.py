@@ -297,3 +297,58 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
          "环比变化": "+200%", "数据口径": "全平台", "备注": "高管言论事件引发"},
     ],
 }
+
+# 停用模块（前端路由 /retired-feed）的历史数据。
+# 该模块已从通用模块注册表撤下，通用资源路由不再登记它，业务只能通过
+# /api/retired/* 受控入口访问；凭据的归属在 origin（原岗）与 source（来源岗）
+# 之间单向交接，任何时刻一张凭据只可能出现在一个岗位的可签列表里。
+RETIRED_SEED: dict[str, list[dict[str, Any]]] = {
+    "receipts": [
+        {
+            "id": 1,
+            "receipt_no": "RET-20261128-001",
+            "title": "旧版信源订阅受理凭据（未结案）",
+            "opened_at": "2026-11-28 09:20",
+            "retired_at": "2026-12-01 00:00",
+            "case_status": "未结案",
+            "custody": "origin",
+            "last_transfer_no": None,
+            "summary": "值班员持有的旧版订阅受理凭据，模块停用前尚未办结。",
+        },
+        {
+            "id": 2,
+            "receipt_no": "RET-20261120-002",
+            "title": "旧版信源订阅受理凭据（已结案留档）",
+            "opened_at": "2026-11-20 14:02",
+            "retired_at": "2026-12-01 00:00",
+            "case_status": "已结案",
+            "custody": "origin",
+            "last_transfer_no": None,
+            "summary": "停用前已结案，仅保留只读回查。",
+        },
+    ],
+    "audits": [
+        {
+            "transfer_no": "INIT-20261201-001",
+            "receipt_id": 1,
+            "action": "module_retired",
+            "from_custody": None,
+            "to_custody": "origin",
+            "operator_role": "origin",
+            "operator_name": "系统交接",
+            "note": "业务模块停用，未结案凭据封存至原岗只读保管。",
+            "created_at": "2026-12-01 00:00",
+        },
+        {
+            "transfer_no": "INIT-20261201-002",
+            "receipt_id": 2,
+            "action": "module_retired",
+            "from_custody": None,
+            "to_custody": "origin",
+            "operator_role": "origin",
+            "operator_name": "系统交接",
+            "note": "业务模块停用，已结案凭据留档。",
+            "created_at": "2026-12-01 00:00",
+        },
+    ],
+}
